@@ -85,6 +85,7 @@ def fetch(url):
 
 def clean_text(raw):
     t = raw or ""
+    t = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", t, flags=re.S | re.I)
     for _ in range(2):  # Greenhouse content is double-escaped HTML
         t = html.unescape(t)
         t = re.sub(r"<[^>]+>", " ", t)
@@ -420,8 +421,15 @@ def jobvision_jobs(limit=25):
             continue
         title_m = re.search(r"<title>استخدام (.+?) در (.+?)</title>", h, re.S)
         text = clean_text(h)
-        i = text.find("شرح شغل و وظایف")
-        desc = text[i + 16:i + 4000] if i >= 0 else text[:2000]
+        desc = ""
+        for marker in ("شرح شغل و وظایف", "شرح موقعیت شغلی", "شرح شغل"):
+            i = text.find(marker)
+            if i >= 0:
+                desc = text[i + len(marker):i + len(marker) + 4000]
+                break
+        if not desc:
+            m = re.search(r'"description":"((?:[^"\\]|\\.){100,})"', h)
+            desc = clean_text(json.loads('"' + m.group(1) + '"')) if m else text[:2000]
         sal = re.search(r"(\d[\d,،]*)\s*(?:تا\s*(\d[\d,،]*)\s*)?میلیون تومان", text)
         salary = ""
         if sal:
