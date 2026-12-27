@@ -6,6 +6,8 @@
 
 *A tiny daily bot that watches top tech/AI companies for brand-new job titles.*
 
+📡 **Live channel:** [@futurejobradar](https://t.me/futurejobradar) on Telegram
+
 </div>
 
 ---
