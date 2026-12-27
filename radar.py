@@ -9,11 +9,13 @@ Each card: English title + description + demands + salary (when listed)
 Runs free on GitHub Actions. Reads public Greenhouse / Ashby / Lever APIs,
 diffs against yesterday's snapshot (state.json), no LLM key needed.
 """
+import gzip
 import html
 import json
 import os
 import re
 import sys
+import urllib.parse
 import urllib.request
 from datetime import date
 from pathlib import Path
@@ -185,6 +187,8 @@ def fa_num(x):
 def salary_fa(job):
     """Yearly salary -> approx monthly Toman, short and readable."""
     raw = job["salary"]
+    if job.get("iran"):
+        return f"💰 <b>{esc(raw)}</b>" if raw else "💰 حقوق: اعلام نشده / توافقی"
     if not raw:
         return "💰 حقوق: اعلام نشده"
     nums = [float(n.replace(",", "")) * (1000 if k else 1)
@@ -312,6 +316,11 @@ def demands_list(job):
     return "\n".join(lines)
 
 
+def long_desc(job):
+    t = job["desc"].strip()
+    return t[:700] + ("…" if len(t) > 700 else "")
+
+
 def card(job, badge):
     return "\n".join([
         f"🔭 {badge}",
@@ -326,6 +335,8 @@ def card(job, badge):
         "",
         "🛠 <b>چی باید بلد باشی؟</b>",
         esc(demands_list(job)),
+        "",
+        f"<blockquote expandable>📄 شرح شغل\n{esc(long_desc(job))}</blockquote>",
         "",
         f'🔗 <a href="{esc(job["url"])}">جزئیات و اپلای</a>',
     ])
@@ -381,6 +392,74 @@ def pick_diverse(jobs, n=5):
     return picked
 
 
+IRAN_TITLE = re.compile(r"(مهندس-هوش-مصنوعی|ai-engineer|llm|agent-engineer|عامل‌محور|هوش-مصنوعی.*مهندس)", re.I)
+
+
+def fetch_bytes(url):
+    url = urllib.parse.quote(url, safe=":/?&=%")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 job-radar"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return r.read()
+
+
+def jobvision_jobs(limit=25):
+    """Newest AI roles from JobVision's public sitemap + ad pages."""
+    idx = fetch_bytes("https://jobvision.ir/sitemap.xml").decode("utf-8", "ignore")
+    candidates = []
+    for m in re.findall(r"<loc>([^<]*jobposts[^<]*)</loc>", idx):
+        data = gzip.decompress(fetch_bytes(m)).decode("utf-8", "ignore")
+        for url in re.findall(r"<loc>(https://jobvision\.ir/jobs/(\d+)/[^<]+)</loc>", data):
+            if IRAN_TITLE.search(url[0]):
+                candidates.append((int(url[1]), url[0]))
+    candidates = sorted(set(candidates), reverse=True)[:limit]
+    out = []
+    for jid, url in candidates:
+        try:
+            h = fetch_bytes(url).decode("utf-8", "ignore")
+        except Exception:
+            continue
+        title_m = re.search(r"<title>استخدام (.+?) در (.+?)</title>", h, re.S)
+        text = clean_text(h)
+        i = text.find("شرح شغل و وظایف")
+        desc = text[i + 16:i + 4000] if i >= 0 else text[:2000]
+        sal = re.search(r"(\d[\d,،]*)\s*(?:تا\s*(\d[\d,،]*)\s*)?میلیون تومان", text)
+        salary = ""
+        if sal:
+            salary = "ماهانه " + sal.group(0)
+        out.append({"id": f"jobvision:{jid}",
+                    "title": html.unescape(title_m.group(1)).strip() if title_m else "AI Engineer",
+                    "company": html.unescape(title_m.group(2)).strip() if title_m else "JobVision",
+                    "location": "ایران 🇮🇷", "url": url, "desc": desc, "salary": salary,
+                    "iran": True})
+    return out
+
+
+def jobinja_jobs():
+    """Jobinja blocks many non-Iranian networks; try, skip gracefully."""
+    try:
+        h = fetch_bytes("https://jobinja.ir/jobs?filters%5Bkeywords%5D%5B%5D=AI+Engineer").decode("utf-8", "ignore")
+    except Exception:
+        return []
+    out = []
+    for href, title in re.findall(r'href="(/companies/[^"]+/jobs/([^"/]+)[^"]*)"[^>]*>(.*?)</a>', h, re.S):
+        t = clean_text(title)
+        if t and re.search(r"ai|هوش مصنوعی|llm", t, re.I):
+            out.append({"id": f"jobinja:{href}", "title": t, "company": "Jobinja",
+                        "location": "ایران 🇮🇷", "url": "https://jobinja.ir" + href,
+                        "desc": t, "salary": "", "iran": True})
+    return out[:15]
+
+
+def iran_jobs():
+    jobs = []
+    for fn in (jobvision_jobs, jobinja_jobs):
+        try:
+            jobs += fn()
+        except Exception as e:
+            print(f"iran source {fn.__name__} skipped: {e}")
+    return jobs
+
+
 def main():
     dry = "--dry-run" in sys.argv
     featured = "--featured" in sys.argv or os.environ.get("FEATURED") == "1"
@@ -396,6 +475,9 @@ def main():
         except Exception as e:
             errors.append(f"{name}: {e}")
     print(f"{len(all_jobs)} openings, errors: {errors}")
+    iran = iran_jobs()
+    print(f"{len(iran)} Iran AI openings (JobVision/Jobinja)")
+    all_jobs += iran
 
     new_jobs = [j for j in all_jobs if j["id"] not in seen_ids]
     new_title_jobs = {}
@@ -418,6 +500,9 @@ def main():
             "Here are today's most interesting signals — the titles everyone will want tomorrow. 👇\n\n"
             "🇮🇷 هر روز: شغل‌های تازه‌ی فناوری، کوتاه و فارسی، با حقوق به تومان.")
         messages += [card(j, "🌟 <b>Featured signal</b>") for j in pick_diverse(hot, 5)]
+        if iran:
+            messages.append("🇮🇷✨ <b>و حالا ایران!</b>\nهمین پوزیشن‌ها، همین‌جا — از جاب‌ویژن و جابینجا 👇")
+            messages += [card(j, "🇮🇷 <b>ایران</b>") for j in iran[:3]]
     else:
         fresh = [j for j in new_jobs if HOT.search(j["title"])]
         title_jobs = list(new_title_jobs.values())
@@ -429,6 +514,8 @@ def main():
             messages += [card(j, "🆕 <b>Brand-new title!</b>") for j in pick_diverse(title_jobs, 3)]
             rest = [j for j in fresh if j not in title_jobs]
             messages += [card(j, "🔥 <b>Fresh opening</b>") for j in pick_diverse(rest, 3)]
+            iran_new = [j for j in new_jobs if j.get("iran")]
+            messages += [card(j, "🇮🇷 <b>ایران — تازه</b>") for j in iran_new[:3]]
         else:
             messages.append(
                 f"🔭 <b>Job Radar — {date.today().isoformat()}</b>\n\n"
