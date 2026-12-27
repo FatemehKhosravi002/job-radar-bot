@@ -170,11 +170,85 @@ def short_desc(job):
     return out + ("…" if len(out) >= 320 else "")
 
 
-def fa_summary(job):
-    for pat, what, needs in FA:
-        if re.search(pat, job["title"], re.I):
-            return what, needs
-    return FA_DEFAULT
+USD_TOMAN = int(os.environ.get("USD_TOMAN", "287000"))  # free-market approx, 2026-12-27
+FA_DIGITS = str.maketrans("0123456789.", "۰۱۲۳۴۵۶۷۸۹٫")
+CITY_FA = {"San Francisco": "سان‌فرانسیسکو", "New York": "نیویورک", "Toronto": "تورنتو",
+           "London": "لندن", "Seattle": "سیاتل", "Remote": "ریموت", "Austin": "آستین",
+           "Boston": "بوستون", "Chicago": "شیکاگو", "Los Angeles": "لس‌آنجلس",
+           "Dublin": "دوبلین", "Singapore": "سنگاپور", "Bangalore": "بنگلور"}
+
+
+def fa_num(x):
+    return f"{x:.1f}".rstrip("0").rstrip(".").translate(FA_DIGITS)
+
+
+def salary_fa(job):
+    """Yearly salary -> approx monthly Toman, short and readable."""
+    raw = job["salary"]
+    if not raw:
+        return "💰 حقوق: اعلام نشده"
+    nums = [float(n.replace(",", "")) * (1000 if k else 1)
+            for n, k in re.findall(r"\$([\d,]+(?:\.\d+)?)(K)?", raw)]
+    if not nums:
+        return f"💰 {esc(raw)}"
+    rate = USD_TOMAN * (0.72 if raw.startswith("CA$") else 1)
+    lo, hi = min(nums) * rate / 12 / 1e9, max(nums) * rate / 12 / 1e9
+    equity = " + سهام" if "equity" in raw.lower() else ""
+    usd = raw.split("•")[0].strip()
+    return (f"💰 ماهانه حدود <b>{fa_num(lo)} تا {fa_num(hi)} میلیارد تومان</b>{equity}\n"
+            f"     <i>({esc(usd)} در سال)</i>")
+
+
+# Signals found in the real posting -> Persian fragments, so no two cards read alike.
+SIGNALS = [
+    (r"infrastructure", "روی زیرساخت"),
+    (r"post-training|fine-tun", "با آموزش و فاین‌تیون مدل‌ها"),
+    (r"\bml\b|machine learning", "با مدل‌های ML"),
+    (r"security|safety", "با تمرکز روی امنیت"),
+    (r"health|medical", "در حوزه‌ی سلامت"),
+    (r"financ|banking", "در حوزه‌ی مالی"),
+    (r"platform", "روی پلتفرم اصلی"),
+    (r"research", "نزدیک تیم پژوهش"),
+    (r"production", "برای سیستم‌های واقعی و production"),
+    (r"agent", "با ایجنت‌های هوشمند"),
+    (r"data", "با داده‌های بزرگ"),
+]
+ACTIONS = [
+    (r"forward deployed", "هوش مصنوعی را داخل محصول مشتری زنده می‌کنی"),
+    (r"applied ai|ai architect|solutions architect", "راه‌حل هوش مصنوعی برای مسئله‌های واقعی می‌سازی"),
+    (r"agent", "ایجنت‌هایی می‌سازی که خودشان کار انجام می‌دهند"),
+    (r"eval", "کیفیت مدل‌ها را با تست‌های دقیق می‌سنجی"),
+    (r"ai product|product engineer", "محصول هوش مصنوعی از ایده تا دست کاربر می‌سازی"),
+    (r"devrel|developer advocate|developer experience", "به برنامه‌نویس‌ها کمک می‌کنی از ابزار استفاده کنند"),
+    (r"inference", "اجرای مدل‌ها را سریع‌تر و ارزان‌تر می‌کنی"),
+    (r"post-training|reinforcement", "مدل را بعد از آموزش اصلی باهوش‌تر می‌کنی"),
+    (r"machine learning|ml engineer", "مدل یادگیری ماشین را به محصول واقعی می‌رسانی"),
+    (r"ai engineer", "قابلیت هوش مصنوعی داخل محصول می‌سازی"),
+]
+
+
+def fa_line(job):
+    text = (job["title"] + " " + job["desc"][:8000]).lower()
+    action = next((a for pat, a in ACTIONS if re.search(pat, job["title"], re.I)),
+                  "روی محصول‌های بزرگ فناوری کار می‌کنی")
+    signals = [fa for pat, fa in SIGNALS if re.search(pat, text)][:2]
+    city = next((fa for en, fa in CITY_FA.items() if en.lower() in job["location"].lower()), "")
+    where = f"در {job['company']}" + (f"، {city}" if city else "")
+    extra = "، ".join(signals)
+    return f"{where}؛ {action}" + (f"، {extra}" if extra else "") + "."
+
+
+def card(job, badge):
+    skills = demands(job)
+    return "\n".join([
+        f"🔭 {badge}",
+        f"<b>{esc(job['title'])}</b>",
+        f"🏢 {esc(job['company'])}" + (f" · 📍 {esc(job['location'])}" if job["location"] else ""),
+        salary_fa(job),
+        f"🛠 {esc(skills)}",
+        f"🇮🇷 {esc(fa_line(job))}",
+        f'🔗 <a href="{esc(job["url"])}">جزئیات و اپلای</a>',
+    ])
 
 
 def score(job):
@@ -195,27 +269,6 @@ def score(job):
     return s
 
 
-def card(job, badge):
-    what, needs = fa_summary(job)
-    salary = job["salary"] or "not listed"
-    lines = [
-        f"📡 {badge}",
-        f"<b>{esc(job['title'])}</b>",
-        f"🏢 {esc(job['company'])}" + (f" · 📍 {esc(job['location'])}" if job["location"] else ""),
-        f"💰 <b>{esc(salary)}</b>",
-        "",
-        f"🧩 {esc(short_desc(job))}",
-        f"🛠 <b>Demands:</b> {esc(demands(job))}",
-        "",
-        f"🇮🇷 {esc(what)}.",
-        f"🎯 نیاز دارد: {esc(needs)}.",
-        "",
-        f'🔗 <a href="{esc(job["url"])}">Apply / جزئیات کامل</a>',
-        "— 📡 <i>Job Radar · @futurejobradar</i>",
-    ]
-    return "\n".join(lines)
-
-
 def send_telegram(text):
     token, chat = os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
     body = json.dumps({"chat_id": chat, "text": text, "parse_mode": "HTML",
@@ -226,14 +279,25 @@ def send_telegram(text):
         return json.load(r)
 
 
+def family(job):
+    for pat, _ in ACTIONS:
+        if re.search(pat, job["title"], re.I):
+            return pat
+    return "other"
+
+
 def pick_diverse(jobs, n=5):
-    picked, seen_companies = [], set()
-    for j in sorted(jobs, key=score, reverse=True):
-        if j["company"] in seen_companies:
-            continue
-        picked.append(j); seen_companies.add(j["company"])
-        if len(picked) == n:
-            break
+    picked, seen_companies, seen_families = [], set(), set()
+    ranked = sorted(jobs, key=score, reverse=True)
+    for strict in (True, False):  # first pass: new company AND new role family
+        for j in ranked:
+            if j in picked or j["company"] in seen_companies:
+                continue
+            if strict and family(j) in seen_families:
+                continue
+            picked.append(j); seen_companies.add(j["company"]); seen_families.add(family(j))
+            if len(picked) == n:
+                return picked
     return picked
 
 
@@ -269,17 +333,17 @@ def main():
     if featured or not seen_ids:
         hot = [j for j in all_jobs if HOT.search(j["title"]) and ENG.search(j["title"])]
         messages.append(
-            "📡✨ <b>Job Radar — Day One Signals</b>\n\n"
+            "🔭✨ <b>Job Radar — Day One</b>\n\n"
             f"Watching <b>{len(COMPANIES)} top tech/AI companies</b> · {len(all_jobs)} open roles.\n"
             "Here are today's most interesting signals — the titles everyone will want tomorrow. 👇\n\n"
-            "🇮🇷 هر روز، شغل‌های تازه و عنوان‌های جدید دنیای فناوری، با خلاصه‌ی فارسی و حقوق.")
+            "🇮🇷 هر روز: شغل‌های تازه‌ی فناوری، کوتاه و فارسی، با حقوق به تومان.")
         messages += [card(j, "🌟 <b>Featured signal</b>") for j in pick_diverse(hot, 5)]
     else:
         fresh = [j for j in new_jobs if HOT.search(j["title"])]
         title_jobs = list(new_title_jobs.values())
         if title_jobs or fresh:
             messages.append(
-                f"📡 <b>Job Radar — {date.today().isoformat()}</b>\n"
+                f"🔭 <b>Job Radar — {date.today().isoformat()}</b>\n"
                 f"🆕 {len(title_jobs)} brand-new titles · 🔥 {len(fresh)} fresh AI openings\n"
                 "🇮🇷 سیگنال‌های امروز 👇")
             messages += [card(j, "🆕 <b>Brand-new title!</b>") for j in pick_diverse(title_jobs, 3)]
@@ -287,7 +351,7 @@ def main():
             messages += [card(j, "🔥 <b>Fresh opening</b>") for j in pick_diverse(rest, 3)]
         else:
             messages.append(
-                f"📡 <b>Job Radar — {date.today().isoformat()}</b>\n\n"
+                f"🔭 <b>Job Radar — {date.today().isoformat()}</b>\n\n"
                 f"Quiet sky today ☕ No new titles, no fresh AI openings across "
                 f"{len(all_jobs)} watched roles. The radar keeps listening.\n"
                 "🇮🇷 امروز آسمان ساکت است؛ رادار همچنان گوش می‌دهد.")
