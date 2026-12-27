@@ -405,7 +405,11 @@ def pick_diverse(jobs, n=5):
     return picked
 
 
-IRAN_TITLE = re.compile(r"(مهندس-هوش-مصنوعی|ai-engineer|llm|agent-engineer|عامل‌محور|هوش-مصنوعی.*مهندس)", re.I)
+IRAN_TITLE = re.compile(
+    r"مهندس-هوش-مصنوعی|ai-engineer|ai-platform|machine-learning|ml-engineer|"
+    r"data-scientist|llm|agent-engineer|عامل‌محور|هوش-مصنوعی", re.I)
+IRAN_BIG = ["دیجی‌کالا", "دیجیکالا", "اسنپ", "تپسی", "دیوار", "کافه‌بازار", "آپارات",
+            "بلوبانک", "باسلام", "Digikala", "Snapp", "Tapsi", "Divar", "Cafe Bazaar"]
 
 
 def fetch_bytes(url):
@@ -470,14 +474,100 @@ def jobinja_jobs():
     return out[:15]
 
 
+def irantalent_jobs(limit=8):
+    """IranTalent search page is server-rendered; filter AI slugs, read details."""
+    h = fetch_bytes("https://www.irantalent.com/en/jobs?keyword=AI%20Engineer").decode("utf-8", "ignore")
+    links = []
+    for href in re.findall(r'href="(/en/job/[^"]+)"', h):
+        if re.search(r"ai|machine-learning|llm|data-scient", href, re.I) and href not in links:
+            links.append(href)
+    out = []
+    for href in links[:limit]:
+        url = "https://www.irantalent.com" + href
+        try:
+            page = fetch_bytes(url).decode("utf-8", "ignore")
+        except Exception:
+            continue
+        title_m = re.search(r"<title>Apply for (.+?) in ([^<]+?)\s*(?:</title>|\|)", page)
+        text = clean_text(page)
+        i = text.lower().find("job description")
+        desc = text[i + 15:i + 4000] if i >= 0 else text[:2000]
+        out.append({"id": "irantalent:" + href.rsplit("/", 1)[-1],
+                    "title": html.unescape(title_m.group(1)).strip() if title_m else href.split("/")[3].replace("-", " ").title(),
+                    "company": html.unescape(title_m.group(2)).strip() if title_m else "IranTalent",
+                    "location": "ایران", "url": url, "desc": desc, "salary": "",
+                    "iran": True})
+    return out
+
+
+def snapp_jobs():
+    """Snapp's own board (Recruitee public API). Often empty, checked daily."""
+    data = json.loads(fetch_bytes("https://snapp.recruitee.com/api/offers/"))
+    out = []
+    for o in data.get("offers", []):
+        if re.search(r"ai|machine learning|llm|data scien", o.get("title", ""), re.I):
+            out.append({"id": f"snapp:{o.get('id')}", "title": o["title"],
+                        "company": "اسنپ", "location": o.get("location") or "تهران",
+                        "url": o.get("careers_url") or "https://snapp.recruitee.com/",
+                        "desc": clean_text(o.get("description", "")),
+                        "salary": "", "iran": True})
+    return out
+
+
+def jobgasht_jobs(limit=8):
+    """JobGasht aggregator search, server-rendered. Carries Snapp/Digikala/Tapsi ads."""
+    import urllib.parse as up
+    h = fetch_bytes("https://jobgasht.ir/search?q=AI+Engineer").decode("utf-8", "ignore")
+    links = []
+    for href in re.findall(r'href="(https://jobgasht\.ir/jobs/[^"]+)"', h):
+        slug = up.unquote(href)
+        if re.search(r"ai|هوش-مصنوعی|llm|machine-learning", slug, re.I) and href not in links:
+            links.append(href)
+    out = []
+    for url in links[:limit]:
+        try:
+            page = fetch_bytes(url).decode("utf-8", "ignore")
+        except Exception:
+            continue
+        title_m = re.search(r"<title>([^<|]+)", page)
+        raw_title = html.unescape(title_m.group(1)).strip() if title_m else "AI Engineer"
+        raw_title = re.sub(r"^استخدام\s+", "", raw_title)
+        company = "JobGasht"
+        slug = up.unquote(url)
+        for big in IRAN_BIG:
+            if big in slug or big in raw_title:
+                company = big
+                break
+        m = re.search(r"\s(?:در|برای)\s(.+?)(?:\sدر\s|\s[-|]|$)", raw_title)
+        if m and company == "JobGasht" and len(m.group(1)) < 40:
+            company = m.group(1).strip()
+        if m:
+            raw_title = raw_title[:m.start()].strip()
+        text = clean_text(page)
+        i = text.find("شرح شغل")
+        desc = text[i:i + 4000] if i >= 0 else text[:2000]
+        jid = re.search(r"-(\d+)$", up.unquote(url))
+        out.append({"id": "jobgasht:" + (jid.group(1) if jid else url),
+                    "title": raw_title, "company": company, "location": "ایران",
+                    "url": url, "desc": desc, "salary": "", "iran": True})
+    return out
+
+
 def iran_jobs():
     jobs = []
-    for fn in (jobvision_jobs, jobinja_jobs):
+    for fn in (jobvision_jobs, irantalent_jobs, jobgasht_jobs, snapp_jobs, jobinja_jobs):
         try:
             jobs += fn()
         except Exception as e:
             print(f"iran source {fn.__name__} skipped: {e}")
-    return jobs
+    seen, unique = set(), []
+    for j in jobs:
+        key = (j["title"].lower(), j["company"].lower())
+        if key not in seen:
+            seen.add(key)
+            unique.append(j)
+    unique.sort(key=lambda j: 0 if any(b in j["company"] for b in IRAN_BIG) else 1)
+    return unique
 
 
 def main():
