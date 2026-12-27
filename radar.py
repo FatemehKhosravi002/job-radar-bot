@@ -337,6 +337,27 @@ def fa_long(job):
     return "\n".join(lines)
 
 
+def salary_short(job):
+    raw = job["salary"]
+    if job.get("iran"):
+        return raw or "حقوق توافقی"
+    if not raw:
+        return "حقوق اعلام نشده"
+    nums = [float(n.replace(",", "")) * (1000 if k else 1)
+            for n, k in re.findall(r"\$([\d,]+(?:\.\d+)?)(K)?", raw)]
+    if not nums:
+        return raw
+    rate = USD_TOMAN * (0.72 if raw.startswith("CA$") else 1)
+    lo, hi = min(nums) * rate / 12 / 1e9, max(nums) * rate / 12 / 1e9
+    return f"ماهانه {fa_num(lo)} تا {fa_num(hi)} میلیارد تومان"
+
+
+def list_item(job):
+    url = esc(urllib.parse.quote(job["url"], safe=":/?&=%"))
+    return (f'• <a href="{url}"><b>{esc(job["title"])}</b></a>'
+            f' · {esc(job["company"])} · {esc(salary_short(job))}')
+
+
 def card(job, badge):
     return "\n".join([
         badge,
@@ -604,32 +625,29 @@ def main():
         "updated": date.today().isoformat()}, indent=1))
 
     messages = []
+    hot = [j for j in all_jobs if HOT.search(j["title"]) and ENG.search(j["title"])]
     if featured or not seen_ids:
-        hot = [j for j in all_jobs if HOT.search(j["title"]) and ENG.search(j["title"])]
-        messages.append(
-            "<b>Job Radar · روز اول</b>\n\n"
-            f"{len(COMPANIES)} شرکت بزرگ فناوری و هوش مصنوعی زیر نظر است و {len(all_jobs)} موقعیت باز دیده شد.\n"
-            "هر روز: شغل‌های تازه، کوتاه و فارسی، با حقوق به تومان.")
-        messages += [card(j, "<b>پوزیشن داغ</b>") for j in pick_diverse(hot, 5)]
-        if iran:
-            messages.append("<b>و حالا ایران</b>\nهمین پوزیشن‌ها، همین‌جا، از جاب‌ویژن، ایران‌تلنت، جاب‌گشت و جابینجا.")
-            messages += [card(j, "<b>ایران</b>") for j in iran[:3]]
+        global_picks = pick_diverse(hot, 8)
+        iran_picks = iran[:5]
+        heading = "پوزیشن‌های داغ امروز"
     else:
         fresh = [j for j in new_jobs if HOT.search(j["title"])]
         title_jobs = list(new_title_jobs.values())
-        if title_jobs or fresh:
-            messages.append(
-                f"<b>Job Radar · {date.today().isoformat()}</b>\n"
-                f"{len(title_jobs)} عنوان شغلی کاملاً تازه و {len(fresh)} موقعیت تازه‌ی هوش مصنوعی پیدا شد.")
-            messages += [card(j, "<b>عنوان تازه</b>") for j in pick_diverse(title_jobs, 3)]
-            rest = [j for j in fresh if j not in title_jobs]
-            messages += [card(j, "<b>موقعیت تازه</b>") for j in pick_diverse(rest, 3)]
-            iran_new = [j for j in new_jobs if j.get("iran")]
-            messages += [card(j, "<b>ایران · تازه</b>") for j in iran_new[:3]]
-        else:
-            messages.append(
-                f"<b>Job Radar · {date.today().isoformat()}</b>\n\n"
-                "امروز آسمان ساکت است. عنوان تازه یا موقعیت تازه‌ای پیدا نشد. رادار همچنان گوش می‌دهد.")
+        global_picks = pick_diverse(title_jobs + [j for j in fresh if j not in title_jobs], 8)
+        iran_picks = [j for j in new_jobs if j.get("iran")][:5]
+        heading = "پوزیشن‌های تازه‌ی امروز"
+    if global_picks or iran_picks:
+        lines = [f"<b>Job Radar · {date.today().isoformat()}</b>", "", f"<b>{heading}:</b>"]
+        lines += [list_item(j) for j in global_picks]
+        if iran_picks:
+            lines += ["", "<b>ایران:</b>"]
+            lines += [list_item(j) for j in iran_picks]
+        lines += ["", "روی هر عنوان بزن تا آگهی کامل باز شود."]
+        messages.append("\n".join(lines))
+    else:
+        messages.append(
+            f"<b>Job Radar · {date.today().isoformat()}</b>\n\n"
+            "امروز پوزیشن تازه‌ای پیدا نشد.")
 
     for m in messages:
         m = m.replace("—", "·").replace("–", "-")
