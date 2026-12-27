@@ -2,62 +2,41 @@
 
 <img src="assets/logo.png" width="180" alt="Job Radar logo">
 
-# 📡 Job Radar
+# Job Radar
 
-### See the future job before it gets crowded.
+### شغل آینده را قبل از شلوغ شدنش ببین
 
-*Attractive, simple, playful — a daily radar for the next hot tech title.*
-
-📡 **Live channel:** [@futurejobradar](https://t.me/futurejobradar) on Telegram
+**کانال زنده: [@futurejobradar](https://t.me/futurejobradar)**
 
 </div>
 
----
+«مهندس هوش مصنوعی» یک روز عنوان تازه و عجیبی بود. بعد همه خواستندش.
+Job Radar عنوان بعدی را زود می‌گیرد.
 
-"AI Engineer" was once a strange new title. Then everybody wanted it.
+هر روز ساعت ۱۰:۳۰ به وقت تهران، یک لیست کوتاه و ساده در کانال منتشر
+می‌شود: داغ‌ترین و تازه‌ترین پوزیشن‌های هوش مصنوعی و فناوری از
+شرکت‌های بزرگ دنیا و ایران، با حقوق به تومان. روی هر عنوان بزن تا
+آگهی کامل باز شود.
 
-Job Radar catches the *next* one early. Every morning it checks the open roles at **27 top tech/AI companies** — OpenAI, Anthropic, Perplexity, Cohere, Vercel, Databricks, Palantir, Figma, Stripe and friends — and posts playful bilingual cards to Telegram:
+## منابع
 
-> 🔭 🌟 **Featured signal**
-> **Forward Deployed Software Engineer**
-> 🏢 OpenAI · 📍 San Francisco
-> 💰 ماهانه حدود **۴٫۴ تا ۷٫۸ میلیارد تومان** + سهام *($185K–$325K در سال)*
-> 🛠 APIs · Python/TypeScript · LLM apps
-> 🇮🇷 در OpenAI، سان‌فرانسیسکو؛ هوش مصنوعی را داخل محصول مشتری زنده می‌کنی.
-> 🔗 جزئیات و اپلای
+- ۲۷ شرکت بزرگ فناوری و هوش مصنوعی از راه API عمومی Greenhouse و
+  Ashby و Lever: OpenAI، Anthropic، Perplexity، Cohere، Vercel،
+  Databricks، Palantir، Figma، Stripe و دوستانشان
+- ایران: جاب‌ویژن، ایران‌تلنت، جاب‌گشت، اسنپ و جابینجا، با اولویت
+  شرکت‌های بزرگ ایرانی مثل دیجی‌کالا، اسنپ، تپسی و باسلام
 
-- 🆕 **Brand-new titles** — role names that did not exist yesterday (the early signal!)
-- 🔥 **Fresh AI/agent openings** — Forward Deployed, Applied AI, Agent, Evals and friends
-- 💰 Salary converted to **monthly Toman** (approx., free-market rate), honest "اعلام نشده" when not listed
-- 🇮🇷 A tiny Persian summary on every card
-- ☕ Quiet days get one honest quiet line
+## چطور کار می‌کند
 
-## How it works
+همه‌چیز رایگان روی GitHub Actions اجرا می‌شود، بدون سرور و بدون
+هزینه‌ی مدل زبانی. `radar.py` آگهی‌های امروز را با دیروز مقایسه
+می‌کند و لیست تازه را به تلگرام می‌فرستد.
 
-1. Reads the public **Greenhouse / Ashby / Lever** job-board APIs — no keys, no scraping drama
-2. Diffs today's openings against yesterday's snapshot (`state.json`)
-3. Builds the cards (description, demands, salary, Persian summary) and sends them to Telegram
-4. Commits the new snapshot back, ready for tomorrow
+## رادار خودت را بساز
 
-All of it runs **free on GitHub Actions** — no server, no LLM bill.
+1. با BotFather یک بات و یک کانال تلگرام بساز و بات را ادمین کانال کن
+2. این ریپو را فورک کن
+3. در Secrets ریپو، `TELEGRAM_TOKEN` و `TELEGRAM_CHAT_ID` را اضافه کن
+4. Actions را فعال کن. هر روز ساعت 07:00 UTC اجرا می‌شود
 
-## Run your own
-
-1. Create a bot with [@BotFather](https://t.me/BotFather) and a Telegram channel; add the bot as a channel admin
-2. Fork/clone this repo
-3. Add repository secrets: `TELEGRAM_TOKEN` (from BotFather) and `TELEGRAM_CHAT_ID` (e.g. `@yourchannel`)
-4. Enable Actions — daily at 07:00 UTC, or trigger manually (tick **featured** for a Day-One style post)
-
-Want different companies? Edit the `COMPANIES` list in `radar.py` — one line each. A dead board is skipped, never fatal.
-
-```bash
-python radar.py --dry-run --featured   # preview cards without posting
-```
-
----
-
-<div align="center">
-
-Made with 📡 by [Bahar](https://github.com/FatemehKhosravi002) · *See the future job before it gets crowded.*
-
-</div>
+ساخته‌شده توسط [بهار](https://github.com/FatemehKhosravi002)
