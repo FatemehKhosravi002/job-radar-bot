@@ -414,7 +414,7 @@ IRAN_BIG = ["دیجی‌کالا", "دیجیکالا", "اسنپ", "تپسی", "
 
 def fetch_bytes(url):
     url = urllib.parse.quote(url, safe=":/?&=%")
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 job-radar"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"})
     with urllib.request.urlopen(req, timeout=60) as r:
         return r.read()
 
