@@ -543,6 +543,8 @@ def jobgasht_jobs(limit=8):
             company = m.group(1).strip()
         if m:
             raw_title = raw_title[:m.start()].strip()
+        if company in ("تهران", "مشهد", "اصفهان", "شیراز", "کرج", "قم", "خراسان رضوی"):
+            company = "JobGasht"
         text = clean_text(page)
         i = text.find("شرح شغل")
         desc = text[i:i + 4000] if i >= 0 else text[:2000]
