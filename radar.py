@@ -503,35 +503,36 @@ def main():
     if featured or not seen_ids:
         hot = [j for j in all_jobs if HOT.search(j["title"]) and ENG.search(j["title"])]
         messages.append(
-            "🔭✨ <b>Job Radar — Day One</b>\n\n"
+            "🔭✨ <b>Job Radar · Day One</b>\n\n"
             f"Watching <b>{len(COMPANIES)} top tech/AI companies</b> · {len(all_jobs)} open roles.\n"
-            "Here are today's most interesting signals — the titles everyone will want tomorrow. 👇\n\n"
+            "Here are today's most interesting signals: the titles everyone will want tomorrow. 👇\n\n"
             "🇮🇷 هر روز: شغل‌های تازه‌ی فناوری، کوتاه و فارسی، با حقوق به تومان.")
         messages += [card(j, "🌟 <b>Featured signal</b>") for j in pick_diverse(hot, 5)]
         if iran:
-            messages.append("🇮🇷✨ <b>و حالا ایران!</b>\nهمین پوزیشن‌ها، همین‌جا — از جاب‌ویژن و جابینجا 👇")
+            messages.append("🇮🇷✨ <b>و حالا ایران!</b>\nهمین پوزیشن‌ها، همین‌جا، از جاب‌ویژن و جابینجا 👇")
             messages += [card(j, "🇮🇷 <b>ایران</b>") for j in iran[:3]]
     else:
         fresh = [j for j in new_jobs if HOT.search(j["title"])]
         title_jobs = list(new_title_jobs.values())
         if title_jobs or fresh:
             messages.append(
-                f"🔭 <b>Job Radar — {date.today().isoformat()}</b>\n"
+                f"🔭 <b>Job Radar · {date.today().isoformat()}</b>\n"
                 f"🆕 {len(title_jobs)} brand-new titles · 🔥 {len(fresh)} fresh AI openings\n"
                 "🇮🇷 سیگنال‌های امروز 👇")
             messages += [card(j, "🆕 <b>Brand-new title!</b>") for j in pick_diverse(title_jobs, 3)]
             rest = [j for j in fresh if j not in title_jobs]
             messages += [card(j, "🔥 <b>Fresh opening</b>") for j in pick_diverse(rest, 3)]
             iran_new = [j for j in new_jobs if j.get("iran")]
-            messages += [card(j, "🇮🇷 <b>ایران — تازه</b>") for j in iran_new[:3]]
+            messages += [card(j, "🇮🇷 <b>ایران · تازه</b>") for j in iran_new[:3]]
         else:
             messages.append(
-                f"🔭 <b>Job Radar — {date.today().isoformat()}</b>\n\n"
+                f"🔭 <b>Job Radar · {date.today().isoformat()}</b>\n\n"
                 f"Quiet sky today ☕ No new titles, no fresh AI openings across "
                 f"{len(all_jobs)} watched roles. The radar keeps listening.\n"
                 "🇮🇷 امروز آسمان ساکت است؛ رادار همچنان گوش می‌دهد.")
 
     for m in messages:
+        m = m.replace("—", "·").replace("–", "-")
         print(m + "\n" + "-" * 40) if dry else print(send_telegram(m)["ok"])
 
 
