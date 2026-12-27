@@ -227,26 +227,106 @@ ACTIONS = [
 ]
 
 
-def fa_line(job):
-    text = (job["title"] + " " + job["desc"][:8000]).lower()
+DAY_TO_DAY = [
+    (r"design|architect", "طراحی سیستم"),
+    (r"build|develop|ship", "ساختن و رساندن محصول به دست کاربر"),
+    (r"deploy|production", "بردن سیستم به production"),
+    (r"research|experiment", "آزمایش و پژوهش"),
+    (r"collaborat|partner|cross-functional", "کار نزدیک با تیم‌های دیگر"),
+    (r"customer|client", "صحبت مستقیم با مشتری"),
+    (r"mentor|lead", "راهنمایی بقیه‌ی تیم"),
+    (r"optimi[sz]e|performance|latency", "بهینه‌سازی سرعت و هزینه"),
+    (r"evaluat|benchmark|quality", "سنجیدن کیفیت خروجی مدل"),
+    (r"prototype|0.to.1|zero.to.one", "ساختن از صفر"),
+]
+DOMAINS = [
+    (r"financ|banking|buyout|investment", "دنیای مالی و سرمایه‌گذاری"),
+    (r"health|medical|clinical", "سلامت و پزشکی"),
+    (r"legal|law", "حقوقی و وکالت"),
+    (r"security|safety|trust", "امنیت و اعتماد"),
+    (r"infrastructure|cloud|gpu|compute", "زیرساخت و پردازش ابری"),
+    (r"enterprise", "مشتری‌های سازمانی بزرگ"),
+    (r"startup", "استارتاپ‌ها"),
+    (r"developer|api|sdk", "ابزار برای برنامه‌نویس‌ها"),
+    (r"voice|audio|speech", "صدا و گفتار"),
+    (r"video|image|creative", "تصویر و خلاقیت"),
+    (r"search|retrieval", "جستجو و بازیابی اطلاعات"),
+    (r"code|coding|software engineer", "کدنویسی و مهندسی نرم‌افزار"),
+]
+
+
+def fa_about(job):
+    """3 short Persian lines, built from this posting's real signals."""
+    text = (job["title"] + " " + job["desc"][:10000]).lower()
     action = next((a for pat, a in ACTIONS if re.search(pat, job["title"], re.I)),
                   "روی محصول‌های بزرگ فناوری کار می‌کنی")
     signals = [fa for pat, fa in SIGNALS if re.search(pat, text)][:2]
     city = next((fa for en, fa in CITY_FA.items() if en.lower() in job["location"].lower()), "")
     where = f"در {job['company']}" + (f"، {city}" if city else "")
-    extra = "، ".join(signals)
-    return f"{where}؛ {action}" + (f"، {extra}" if extra else "") + "."
+    line1 = f"{where}؛ {action}" + (f"، {"، ".join(signals)}" if signals else "") + "."
+    head = (job["title"] + " " + job["desc"][:3000]).lower()
+    domain = next((d for pat, d in DOMAINS if re.search(pat, head)), "")
+    counted = sorted(
+        ((len(re.findall(pat, text)) * (0.4 if i < 2 else 1), d)
+         for i, (pat, d) in enumerate(DAY_TO_DAY)),
+        reverse=True)
+    daily = [d for c, d in counted if c > 0][:3]
+    line2 = ""
+    if domain and daily:
+        line2 = f"فضای کاری: {domain}. روزمره‌ات بیشتر {'، '.join(daily)} است."
+    elif daily:
+        line2 = f"روزمره‌ات بیشتر {'، '.join(daily)} است."
+    skills = demands(job).split(", ")[:3]
+    line3 = f"اگه {' و '.join(skills)} بلدی و از ساختن چیزهای تازه لذت می‌بری، این نقش برای توئه ✨"
+    return "\n".join(x for x in [line1, line2, line3] if x)
+
+
+def demands_list(job):
+    text = job["title"] + " " + job["desc"][:15000]
+    found = []
+    for sk in SKILLS:
+        if re.search(r"(?<![A-Za-z])" + re.escape(sk) + r"(?![A-Za-z])", text, re.I):
+            found.append(sk)
+    if len(found) < 3:
+        for pat, extra in [(r"forward deployed", ["Python/TypeScript", "LLM apps", "ارتباط با مشتری"]),
+                           (r"agent", ["Python/TypeScript", "tool calling", "LLM"]),
+                           (r"eval", ["Python", "آمار", "LLM"]),
+                           (r"applied ai|ai engineer", ["Python", "LLM", "APIs"])]:
+            if re.search(pat, job["title"], re.I):
+                found += [e for e in extra if e not in found]
+                break
+    lines = [f"• {sk}" for sk in found[:6]]
+    years = re.search(r"(\d+)\+?\s*(?:years|yrs)(?:\s+of)?\s+(?:experience|exp)", text, re.I)
+    if years:
+        lines.append(f"• تجربه: {years.group(1).translate(FA_DIGITS)}+ سال")
+    if re.search(r"ph\.?d", text, re.I):
+        lines.append("• مدرک: دکتری امتیاز محسوب می‌شود")
+    elif re.search(r"bachelor|master", text, re.I):
+        lines.append("• مدرک: کارشناسی یا بالاتر")
+    if "remote" in job["location"].lower():
+        lines.append("• نوع کار: ریموت 🌍")
+    elif re.search(r"hybrid", text, re.I):
+        lines.append("• نوع کار: هیبریدی")
+    elif job["location"]:
+        lines.append(f"• محل کار: {job['location']}")
+    return "\n".join(lines)
 
 
 def card(job, badge):
-    skills = demands(job)
     return "\n".join([
         f"🔭 {badge}",
+        "",
         f"<b>{esc(job['title'])}</b>",
         f"🏢 {esc(job['company'])}" + (f" · 📍 {esc(job['location'])}" if job["location"] else ""),
+        "",
         salary_fa(job),
-        f"🛠 {esc(skills)}",
-        f"🇮🇷 {esc(fa_line(job))}",
+        "",
+        "🇮🇷 <b>این شغل چیه؟</b>",
+        esc(fa_about(job)),
+        "",
+        "🛠 <b>چی باید بلد باشی؟</b>",
+        esc(demands_list(job)),
+        "",
         f'🔗 <a href="{esc(job["url"])}">جزئیات و اپلای</a>',
     ])
 
