@@ -339,7 +339,7 @@ def card(job, badge):
         "",
         f"<blockquote expandable>📄 شرح شغل\n{esc(long_desc(job))}</blockquote>",
         "",
-        f'🔗 <a href="{esc(job["url"])}">جزئیات و اپلای</a>',
+        f'🔗 <a href="{esc(urllib.parse.quote(job["url"], safe=":/?&=%"))}">جزئیات و اپلای</a>',
     ])
 
 
