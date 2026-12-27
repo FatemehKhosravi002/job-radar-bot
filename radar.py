@@ -453,7 +453,7 @@ def jobvision_jobs(limit=25):
         out.append({"id": f"jobvision:{jid}",
                     "title": html.unescape(title_m.group(1)).strip() if title_m else "AI Engineer",
                     "company": html.unescape(title_m.group(2)).strip() if title_m else "JobVision",
-                    "location": "ایران 🇮🇷", "url": url, "desc": desc, "salary": salary,
+                    "location": "ایران", "url": url, "desc": desc, "salary": salary,
                     "iran": True})
     return out
 
@@ -469,7 +469,7 @@ def jobinja_jobs():
         t = clean_text(title)
         if t and re.search(r"ai|هوش مصنوعی|llm", t, re.I):
             out.append({"id": f"jobinja:{href}", "title": t, "company": "Jobinja",
-                        "location": "ایران 🇮🇷", "url": "https://jobinja.ir" + href,
+                        "location": "ایران", "url": "https://jobinja.ir" + href,
                         "desc": t, "salary": "", "iran": True})
     return out[:15]
 
@@ -612,7 +612,7 @@ def main():
             "هر روز: شغل‌های تازه، کوتاه و فارسی، با حقوق به تومان.")
         messages += [card(j, "<b>پوزیشن داغ</b>") for j in pick_diverse(hot, 5)]
         if iran:
-            messages.append("<b>و حالا ایران</b>\nهمین پوزیشن‌ها، همین‌جا، از جاب‌ویژن و جابینجا.")
+            messages.append("<b>و حالا ایران</b>\nهمین پوزیشن‌ها، همین‌جا، از جاب‌ویژن، ایران‌تلنت، جاب‌گشت و جابینجا.")
             messages += [card(j, "<b>ایران</b>") for j in iran[:3]]
     else:
         fresh = [j for j in new_jobs if HOT.search(j["title"])]
