@@ -18,22 +18,17 @@
 
 Job Radar catches the *next* one early. Every morning it checks the open roles at **27 top tech/AI companies** — OpenAI, Anthropic, Perplexity, Cohere, Vercel, Databricks, Palantir, Figma, Stripe and friends — and posts playful bilingual cards to Telegram:
 
-> 📡 🌟 **Featured signal**
+> 🔭 🌟 **Featured signal**
 > **Forward Deployed Software Engineer**
 > 🏢 OpenAI · 📍 San Francisco
-> 💰 **$185K – $325K • Offers Equity**
->
-> 🧩 What the role actually is, in two sentences.
-> 🛠 **Demands:** Python/TypeScript, LLM apps, APIs
->
-> 🇮🇷 خلاصه‌ی فارسی: این شغل چیست و چه می‌خواهد.
-> 🎯 نیاز دارد: …
->
-> 🔗 Apply / جزئیات کامل
+> 💰 ماهانه حدود **۴٫۴ تا ۷٫۸ میلیارد تومان** + سهام *($185K–$325K در سال)*
+> 🛠 APIs · Python/TypeScript · LLM apps
+> 🇮🇷 در OpenAI، سان‌فرانسیسکو؛ هوش مصنوعی را داخل محصول مشتری زنده می‌کنی.
+> 🔗 جزئیات و اپلای
 
 - 🆕 **Brand-new titles** — role names that did not exist yesterday (the early signal!)
 - 🔥 **Fresh AI/agent openings** — Forward Deployed, Applied AI, Agent, Evals and friends
-- 💰 Salary whenever the company lists it, honest "not listed" when it doesn't
+- 💰 Salary converted to **monthly Toman** (approx., free-market rate), honest "اعلام نشده" when not listed
 - 🇮🇷 A tiny Persian summary on every card
 - ☕ Quiet days get one honest quiet line
 
