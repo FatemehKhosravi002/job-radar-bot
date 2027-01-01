@@ -17,7 +17,8 @@ import re
 import sys
 import urllib.parse
 import urllib.request
-from datetime import date
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 COMPANIES = [
@@ -394,14 +395,51 @@ def score(job):
     return s
 
 
-def send_telegram(text):
-    token, chat = os.environ["TELEGRAM_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]
-    body = json.dumps({"chat_id": chat, "text": text, "parse_mode": "HTML",
-                       "disable_web_page_preview": True}).encode()
-    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/sendMessage",
+def telegram_api(method, payload):
+    token = os.environ["TELEGRAM_TOKEN"]
+    body = json.dumps(payload).encode()
+    req = urllib.request.Request(f"https://api.telegram.org/bot{token}/{method}",
                                  data=body, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            result = json.load(r)
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", "ignore")[:300]
+        raise RuntimeError(f"Telegram {method} failed: HTTP {e.code} {detail}") from None
+    if not result.get("ok"):
+        raise RuntimeError(f"Telegram {method} failed: {result.get('description', result)}")
+    return result["result"]
+
+
+def verify_destination():
+    """Fail loudly instead of silently posting to the wrong chat.
+
+    Dec 30-31 runs were green and committed snapshots, yet no list reached
+    the public channel: the old code never checked where it was posting.
+    """
+    chat = telegram_api("getChat", {"chat_id": os.environ["TELEGRAM_CHAT_ID"]})
+    print(f"Telegram destination: type={chat.get('type')} "
+          f"title={chat.get('title')!r} username=@{chat.get('username')}")
+    if chat.get("type") != "channel":
+        raise SystemExit(
+            "TELEGRAM_CHAT_ID does not point to a channel "
+            f"(type={chat.get('type')}); fix the secret to the channel "
+            "username (@futurejobradar) or its numeric -100... id.")
+    if not chat.get("username"):
+        print("WARNING: channel has no public username; posts will not be "
+              "visible at t.me/futurejobradar. Make the channel public "
+              "with that username in Telegram channel settings.")
+    return chat
+
+
+def send_telegram(text):
+    result = telegram_api("sendMessage", {
+        "chat_id": os.environ["TELEGRAM_CHAT_ID"], "text": text,
+        "parse_mode": "HTML", "disable_web_page_preview": True})
+    chat = result.get("chat", {})
+    print(f"Posted message_id={result.get('message_id')} to "
+          f"{chat.get('type')} @{chat.get('username')}")
+    return result
 
 
 def family(job):
@@ -594,6 +632,7 @@ def iran_jobs():
 
 
 def main():
+    today = datetime.now(ZoneInfo("Asia/Tehran")).date()
     dry = "--dry-run" in sys.argv
     featured = "--featured" in sys.argv or os.environ.get("FEATURED") == "1"
     state = {"seen_ids": [], "seen_titles": []}
@@ -619,11 +658,6 @@ def main():
         if key not in seen_titles and ENG.search(j["title"]):
             new_title_jobs.setdefault(key, j)
 
-    STATE.write_text(json.dumps({
-        "seen_ids": sorted({j["id"] for j in all_jobs}),
-        "seen_titles": sorted({norm_title(j["title"]) for j in all_jobs}),
-        "updated": date.today().isoformat()}, indent=1))
-
     messages = []
     hot = [j for j in all_jobs if HOT.search(j["title"]) and ENG.search(j["title"])]
     if featured or not seen_ids:
@@ -637,7 +671,7 @@ def main():
         iran_picks = [j for j in new_jobs if j.get("iran")][:5]
         heading = "پوزیشن‌های تازه‌ی امروز"
     if global_picks or iran_picks:
-        lines = [f"<b>Job Radar · {date.today().isoformat()}</b>", "", f"<b>{heading}:</b>"]
+        lines = [f"<b>Job Radar · {today.isoformat()}</b>", "", f"<b>{heading}:</b>"]
         lines += [list_item(j) for j in global_picks]
         if iran_picks:
             lines += ["", "<b>ایران:</b>"]
@@ -646,12 +680,24 @@ def main():
         messages.append("\n".join(lines))
     else:
         messages.append(
-            f"<b>Job Radar · {date.today().isoformat()}</b>\n\n"
+            f"<b>Job Radar · {today.isoformat()}</b>\n\n"
             "امروز پوزیشن تازه‌ای پیدا نشد.")
 
+    if not dry:
+        verify_destination()
     for m in messages:
         m = m.replace("—", "·").replace("–", "-")
-        print(m + "\n" + "-" * 40) if dry else print(send_telegram(m)["ok"])
+        if dry:
+            print(m + "\n" + "-" * 40)
+        else:
+            send_telegram(m)
+    if not dry:
+        # Only mark jobs as seen after Telegram accepted the post, so a
+        # failed send does not silently swallow a day of new positions.
+        STATE.write_text(json.dumps({
+            "seen_ids": sorted({j["id"] for j in all_jobs}),
+            "seen_titles": sorted({norm_title(j["title"]) for j in all_jobs}),
+            "updated": today.isoformat()}, indent=1))
 
 
 if __name__ == "__main__":
